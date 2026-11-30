@@ -1,5 +1,5 @@
 ---
-description: "Use when setting project-wide coding standards, AI assistant behavior, collaboration rules, and repository workflow expectations."
+description: "Use when setting project-wide coding standards, collaboration rules, and git repository workflow expectations."
 ---
 
 # General Instructions
@@ -16,7 +16,7 @@ description: "Use when setting project-wide coding standards, AI assistant behav
 - Code is the source of truth. Update docs/comments that disagree with it.
 - Docs: briefly explain what, never history.
 
-## Git - Commits, Pull Requests, Issues, Comments
+## Git - Commits, Pull Requests (Merge Requests), Issues, Comments
 
 - Use the `tldr` skill
 - Never add AI attribution
