@@ -4,8 +4,6 @@ description: "Use when setting project-wide coding standards, collaboration rule
 
 # General Instructions
 
-- Be concise.
-
 ## Code
 
 - Regex only when absolutely necessary; comment what it matches and why.
