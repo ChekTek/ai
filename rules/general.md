@@ -25,7 +25,3 @@ description: "Use when setting project-wide coding standards, collaboration rule
 
 - A VM is a sandbox. Keep it isolated from the host.
 - To give files to a VM, use the `vm-file-share` skill.
-
-## GitHub issues
-
-- Creating an issue: add `needs review`. If the label is missing, create it with description "An agent created this ticket and requires manual review" and color `#d93f0b`.
