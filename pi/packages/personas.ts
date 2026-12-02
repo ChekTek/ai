@@ -7,7 +7,7 @@ import {
 	type ExtensionCommandContext,
 	type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import { Container, Key, type SelectItem, SelectList, Text } from "@earendil-works/pi-tui";
+import { Container, type SelectItem, SelectList, Text } from "@earendil-works/pi-tui";
 
 /** Slash command that restores Pi documentation for the rest of the session. */
 const BUILD_FOR_PI_COMMAND = "/skill:build-for-pi";
@@ -49,12 +49,6 @@ const PERSONA_IDENTITIES = PERSONA_NAMES.map((name) => PERSONAS[name].identity);
 /** Prompt blocks owned by this extension and replaced with the active persona. */
 const PERSONA_PROMPT_BLOCKS = PERSONA_NAMES.map((name) => PERSONAS[name].prompt);
 
-/** Returns the next persona in cycle order. */
-function nextPersona(current: Persona): Persona {
-	const index = PERSONA_NAMES.indexOf(current);
-	return PERSONA_NAMES[(index + 1) % PERSONA_NAMES.length] ?? current;
-}
-
 /** Returns whether a command argument is a known persona. */
 function isPersona(value: string): value is Persona {
 	return Object.hasOwn(PERSONAS, value);
@@ -86,10 +80,8 @@ function findPersonaIdentity(systemPrompt: string): string | undefined {
 }
 
 /**
- * Replaces the active managed identity and optionally restores Pi docs. Only
- * the first identity sentence is swapped so plan/chat modes can rewrite the
- * following "You help users by …" line. Custom `--system-prompt` / `SYSTEM.md`
- * text is returned unchanged unless it contains a managed identity sentence.
+ * Replaces the first managed identity sentence and optionally restores Pi docs.
+ * Custom prompts without a managed identity sentence are left unchanged.
  * The explicit persona block retires earlier persona instructions so changes
  * remain unambiguous in an existing conversation.
  */
@@ -133,7 +125,7 @@ function isSkippableCompactionError(error: Error): boolean {
  * that miss again on later requests.
  */
 async function offerCompactionAfterPersonaChange(
-	ctx: ExtensionContext & { waitForIdle?: () => Promise<void> },
+	ctx: ExtensionCommandContext,
 	previous: Persona,
 	next: Persona,
 ): Promise<void> {
@@ -145,7 +137,7 @@ async function offerCompactionAfterPersonaChange(
 	);
 	if (!confirmed) return;
 
-	await ctx.waitForIdle?.();
+	await ctx.waitForIdle();
 	ctx.compact({
 		customInstructions:
 			`The user switched from the ${previous} persona to the ${next} persona. Summarize the prior conversation so work can continue under the new identity.`,
@@ -248,16 +240,6 @@ export default function personasExtension(pi: ExtensionAPI): void {
 
 			selectPersona(name, ctx);
 			await offerCompactionAfterPersonaChange(ctx, previous, persona);
-		},
-	});
-
-	pi.registerShortcut(Key.ctrl("n"), {
-		description: "Cycle session persona",
-		handler: async (ctx) => {
-			const previous = persona;
-			const next = nextPersona(persona);
-			selectPersona(next, ctx);
-			await offerCompactionAfterPersonaChange(ctx, previous, next);
 		},
 	});
 

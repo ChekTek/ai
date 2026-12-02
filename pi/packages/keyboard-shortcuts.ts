@@ -1,20 +1,8 @@
-import { keyHint, keyText, rawKeyHint, type ExtensionAPI, type Theme } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
+import { parseColor, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
-/** Built-in keybinding ids shown below the status lines. */
-const BINDING_SHORTCUTS = [
-	["app.model.select", "models"],
-	["app.thinking.cycle", "effort"],
-] as const;
-
-/** Extension shortcuts registered in `personas.ts` and `modes.ts`. */
-const RAW_SHORTCUTS = [
-	["ctrl+n", "persona"],
-	["ctrl+q", "mode"],
-] as const;
-
-/** Status keys placed on the split status lines (`modes.ts`, `personas.ts`). */
-const SPLIT_STATUS_KEYS = new Set(["mode", "persona"]);
+const YELLOW = parseColor("#EBCB8B");
+const ORANGE = parseColor("#D08770");
 
 /** Formats a token count for the compact footer. */
 function formatTokens(count: number): string {
@@ -24,7 +12,6 @@ function formatTokens(count: number): string {
 	return `${(count / 1_000_000).toFixed(1)}M`;
 }
 
-/** Colors a thinking level with the matching theme token. */
 function formatThinkingLevel(theme: Theme, level: string): string {
 	switch (level) {
 		case "minimal":
@@ -44,96 +31,98 @@ function formatThinkingLevel(theme: Theme, level: string): string {
 	}
 }
 
-/** Colors context usage by how full the window is. */
 function formatContextUsage(theme: Theme, percent: number | null | undefined, windowSize: number): string {
 	const tokens = formatTokens(windowSize);
-	const display = percent === null || percent === undefined ? `?/${tokens}` : `${percent.toFixed(1)}%/${tokens}`;
-	if (percent === null || percent === undefined) return theme.fg("dim", display);
+	if (percent == null) return theme.fg("dim", `?/${tokens}`);
+	const display = `${percent.toFixed(1)}%/${tokens}`;
 	if (percent > 90) return theme.fg("error", display);
 	if (percent > 70) return theme.fg("warning", display);
 	return theme.fg("text", display);
 }
 
-/** Left-aligns `left` and right-aligns `right` on one footer row. */
 function splitLine(left: string, right: string, width: number, theme: Theme): string {
-	if (!right) return truncateToWidth(left, width, theme.fg("dim", "..."));
-	if (!left) {
-		const padding = " ".repeat(Math.max(0, width - visibleWidth(right)));
-		return truncateToWidth(`${padding}${right}`, width, "");
-	}
-
-	const availableLeft = Math.max(0, width - visibleWidth(right) - 2);
-	const visibleLeft = truncateToWidth(left, availableLeft, theme.fg("dim", "..."));
-	if (!visibleLeft) {
-		const padding = " ".repeat(Math.max(0, width - visibleWidth(right)));
-		return truncateToWidth(`${padding}${right}`, width, "");
-	}
-
-	const padding = " ".repeat(Math.max(1, width - visibleWidth(visibleLeft) - visibleWidth(right)));
+	const ellipsis = theme.fg("dim", "...");
+	if (!right) return truncateToWidth(left, width, ellipsis);
+	const rightWidth = visibleWidth(right);
+	const availableLeft = Math.max(0, width - rightWidth - 2);
+	const visibleLeft = truncateToWidth(left, availableLeft, ellipsis);
+	const padding = " ".repeat(Math.max(0, width - visibleWidth(visibleLeft) - rightWidth));
 	return truncateToWidth(`${visibleLeft}${padding}${right}`, width, "");
 }
 
-/** Packs shortcut hints onto one line when they fit; otherwise two per line. */
-function wrapHintPairs(items: string[], separator: string, width: number): string[] {
-	if (width <= 0 || items.length === 0) return [];
-
-	const joined = items.join(separator);
-	if (visibleWidth(joined) <= width) return [joined];
-
-	const lines: string[] = [];
-	for (let i = 0; i < items.length; i += 2) {
-		const pair = items.slice(i, i + 2);
-		const combined = pair.join(separator);
-		if (pair.length === 1 || visibleWidth(combined) <= width) {
-			lines.push(truncateToWidth(combined, width, ""));
-			continue;
-		}
-
-		for (const item of pair) {
-			lines.push(truncateToWidth(item, width, ""));
-		}
+async function workingTreeStatus(pi: ExtensionAPI, cwd: string, signal: AbortSignal): Promise<string> {
+	try {
+		const { stdout, code, truncated } = await pi.exec("git", [
+			"--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=normal",
+		], { cwd, signal, timeout: 5000, maxBuffer: 64 * 1024 });
+		if (truncated && stdout.length > 0) return "dirty";
+		if (code !== 0) return "";
+		return stdout.length ? "dirty" : "clean";
+	} catch {
+		return "";
 	}
-	return lines;
 }
 
-/** Adds split status lines and a wrapping shortcut guide to pi's footer. */
-export default function keyboardShortcutsExtension(pi: ExtensionAPI): void {
+/** Shows session and Git status below the Pi editor. */
+export default function statusFooterExtension(pi: ExtensionAPI): void {
+	let disposeFooter: (() => void) | undefined;
+	pi.on("session_shutdown", () => disposeFooter?.());
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
 
-		ctx.ui.setFooter((_tui, theme, footerData) => {
+		ctx.ui.setFooter((tui, theme, footerData) => {
+			const controller = new AbortController();
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			let status = "";
+			let statusBranch: string | null = null;
+			const refresh = async () => {
+				const branch = footerData.getGitBranch();
+				if (!branch || controller.signal.aborted) return;
+				const next = await workingTreeStatus(pi, ctx.cwd, controller.signal);
+				if (controller.signal.aborted) return;
+				if (next !== status || branch !== statusBranch) {
+					status = next;
+					statusBranch = branch;
+					tui.requestRender();
+				}
+				timer = setTimeout(refresh, 5000);
+			};
+			refresh();
+			const unsubscribe = footerData.onBranchChange(() => tui.requestRender());
+			disposeFooter = () => {
+				controller.abort();
+				clearTimeout(timer);
+				unsubscribe();
+			};
 			return {
+				dispose: disposeFooter,
 				invalidate() {},
 				render(width: number): string[] {
-					const model = ctx.model?.id ?? "no-model";
-					const topLeft = ctx.model?.reasoning
-						? `${theme.fg("accent", model)}:${formatThinkingLevel(theme, ctx.thinkingLevel ?? "off")}`
-						: theme.fg("accent", model);
-
+					if (width < 1) return [];
+					const model = theme.fg("accent", ctx.model?.id ?? "no-model");
+					const thinking = ctx.model?.reasoning ? `:${formatThinkingLevel(theme, ctx.thinkingLevel ?? "off")}` : "";
 					const context = ctx.getContextUsage();
 					const contextWindow = context?.contextWindow ?? ctx.model?.contextWindow ?? 0;
-					const bottomLeft = formatContextUsage(theme, context?.percent, contextWindow);
-
+					const usage = formatContextUsage(theme, context?.percent, contextWindow);
 					const statuses = footerData.getExtensionStatuses();
-					const extraStatusLines = [...statuses]
-						.filter(([key]) => !SPLIT_STATUS_KEYS.has(key))
-						.map(([, status]) => truncateToWidth(status, width, theme.fg("dim", "...")));
-					const separator = theme.fg("borderMuted", "─".repeat(Math.max(0, width)));
-					const hintSeparator = theme.fg("dim", " · ");
-					const hints = [
-						...BINDING_SHORTCUTS.flatMap(([keybinding, description]) =>
-							keyText(keybinding) ? [keyHint(keybinding, description)] : [],
-						),
-						...RAW_SHORTCUTS.map(([key, description]) => rawKeyHint(key, description)),
+					const persona = statuses.get("persona") ?? "";
+					const branch = footerData.getGitBranch();
+					let git = "";
+					if (branch) {
+						const dirty = branch === statusBranch && status === "dirty";
+						const marker = dirty ? theme.style("*", { fg: ORANGE }) : "";
+						const gitWidth = persona ? width - visibleWidth(persona) - 2 : width;
+						const label = truncateToWidth(`git:${branch}`, Math.max(0, gitWidth - visibleWidth(marker)), "…");
+						git = theme.style(label, { fg: YELLOW }) + marker;
+					}
+					const lines = [
+						splitLine(model + thinking, usage, width, theme),
+						splitLine(git, persona, width, theme),
 					];
-
-					return [
-						splitLine(topLeft, statuses.get("mode") ?? "", width, theme),
-						splitLine(bottomLeft, statuses.get("persona") ?? "", width, theme),
-						...extraStatusLines,
-						separator,
-						...wrapHintPairs(hints, hintSeparator, width),
-					];
+					for (const [key, text] of statuses) {
+						if (key !== "persona") lines.push(truncateToWidth(text, width, theme.fg("dim", "...")));
+					}
+					return lines;
 				},
 			};
 		});
