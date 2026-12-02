@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Review code changes for bugs, simplification, readability, and code reduction."
+description: "Review code changes for bugs, scope, simplification, readability, and code reduction."
 argument-hint: "[PR, branch, commit, range, or path]"
 disable-model-invocation: true
 ---
@@ -21,17 +21,22 @@ Ask if unclear. Stop if there are no changes.
 
 ## Review
 
-Read applicable repo instructions, the diff, and relevant surrounding code, callers, and tests. Look for:
+Read the change's goal (ticket, PR description, commit messages), applicable repo instructions, the diff, and the code it touches.
 
-- **Bugs:** realistic failures; give the trigger and impact.
-- **Simplification:** less branching, state, duplication, or abstraction.
-- **Human Readability:** verify variable names make sense, flow, and intent; not style preferences.
-- **Reduction:** code or dependencies that can be safely removed.
-- **Dependencies:** verify necessity, sources, install scripts, known vulnerabilities (including transitives), dev vs runtime placement, and lockfile consistency.
-- **Other:** security, performance, compatibility, tests, and docs.
+Report only problems that the diff causes or that stop the diff from reaching its goal:
 
-Verify each finding against the code; no speculation or unrelated cleanup. Run focused checks when practical.
+- **Bugs:** give the trigger and the impact.
+- **Scope:** code in the diff that the goal does not need.
+- **Simplification / reduction:** a smaller way to reach the same goal.
+- **Readability:** names, flow, and intent in the diff; not style preferences.
+- **Dependencies:** need, source, install scripts, vulnerabilities (including transitives), dev vs runtime, lockfile.
+- **Other:** security, performance, and compatibility in the diff.
+
+Do not propose new abstractions, events, or refactors unless the bug needs them.
+Put problems that existed before the diff under "Out of scope": one line each, no fix.
+Check each finding against the code. Run focused checks when practical.
 
 ## Report
 
-Return the entire report as copyable Markdown inside a single fenced `markdown` code block.
+Use the `tldr` skill. Worst first. For each finding: problem, trigger, smallest fix, at most 3 lines.
+Return the report in one fenced `markdown` block.
