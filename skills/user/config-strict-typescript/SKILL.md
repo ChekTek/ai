@@ -1,67 +1,64 @@
 ---
 name: config-strict-typescript
-description: Update a TypeScript project's tooling config to match the team standards (eslint strict, prettier, pnpm, rolldown). Use when setting up or aligning a repo's config to the preferred TypeScript setup.
+description: Add strict static analysis to a TypeScript project with oxlint, tsrs, oxfmt, and a strict tsconfig.
 disable-model-invocation: true
 ---
 
 # Config Strict TypeScript
 
-Update the current repository so its tooling config matches the team's standard
-TypeScript setup.
+Use the package manager of the repository (`<pm>`).
 
-## Target state
+1. Install the tools:
 
-- ESLint config at the root using `@elgato/eslint-config` with `config.strict`.
-- `@elgato/prettier-config` as a dev dependency, referenced in `package.json`.
-- The project uses **pnpm** instead of npm.
-- The project uses **rolldown** instead of rollup.
-
-## Steps
-
-1. **Inspect** the repo to see what already exists:
-   - Root ESLint config (`eslint.config.*`, `.eslintrc*`).
-   - `package.json` (`devDependencies`, `prettier`, `packageManager`, scripts).
-   - Bundler config and lockfiles (`rollup.config.*`, `package-lock.json`,
-     `pnpm-lock.yaml`).
-
-2. **ESLint** — ensure a root config uses `@elgato/eslint-config` with the
-   strict preset:
-
-   ```js
-   // eslint.config.js
-   import config from "@elgato/eslint-config";
-
-   export default config.strict;
+   ```bash
+   <pm> add -D oxlint@latest tsrs@latest oxfmt@latest
    ```
 
-   Add `@elgato/eslint-config` as a dev dependency if missing.
-
-3. **Prettier** — add `@elgato/prettier-config` as a dev dependency and
-   reference it in `package.json`:
+2. Lint. If an ESLint config exists, run `<pm> dlx @oxlint/migrate`. Make sure
+   the root `.oxlintrc.json` contains:
 
    ```jsonc
    {
-     "prettier": "@elgato/prettier-config"
+     "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise"], // Replaces defaults.
+     "categories": {
+       "correctness": "error", // Wrong code.
+       "suspicious": "error", // Almost always wrong code.
+       "perf": "warn", // Slow code.
+       "pedantic": "warn" // Strict. Can give false positives.
+     },
+     "options": {
+       "typeAware": true, // Use tsrs types for typescript/* rules.
+       "typeCheck": true // Show type errors in lint output.
+     }
    }
    ```
 
-4. **pnpm** — migrate off npm:
-   - Remove `package-lock.json` if present.
-   - Set `"packageManager": "pnpm@<version>"` in `package.json`.
-   - Reinstall with `pnpm install` to generate `pnpm-lock.yaml`.
+   `plugins` replaces the default plugins. Add the framework and test plugins
+   that the repository uses.
 
-5. **rolldown** — migrate off rollup:
-   - Replace the `rollup` dependency with `rolldown`.
-   - Convert `rollup.config.*` to a `rolldown.config.*` and update build
-     scripts in `package.json` to call `rolldown`.
+3. Format. If a Prettier config exists, run `<pm> exec oxfmt --migrate=prettier`.
+   If not, create an empty `.oxfmtrc.json`.
 
-6. **Verify** the changes:
+4. Types. Add to `compilerOptions` in the root tsconfig:
 
-   ```bash
-   pnpm install
-   pnpm exec eslint .
-   pnpm run build
+   ```jsonc
+   {
+     "strict": true, // All strict checks, for example null checks.
+     "noUncheckedIndexedAccess": true, // arr[i] can be undefined.
+     "noImplicitOverride": true, // Require the override keyword.
+     "noImplicitReturns": true // Return a value on all code paths.
+   }
    ```
 
-7. **Report** which files changed (`git status --short`) so the user can review
-   and commit them.
+5. Add scripts to `package.json`:
+
+   ```json
+   {
+     "lint": "oxlint",
+     "fmt": "oxfmt",
+     "typecheck": "tsrs --noEmit"
+   }
+   ```
+
+6. Run `fmt`, then `lint` and `typecheck`. Do not fix the errors. Give the
+   error count for each rule.
