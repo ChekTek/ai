@@ -18,6 +18,8 @@ import {
 	type Component,
 	type Focusable,
 	type TUI,
+	type TuiMouseEvent,
+	type TuiMouseEventResult,
 } from "@earendil-works/pi-tui";
 
 /** Extra system text so the overlay session does not continue the main chat. */
@@ -54,7 +56,6 @@ class BtwOverlay implements Component, Focusable {
 	private transcriptScrollOffset = 0;
 	private transcriptViewportHeight = 8;
 	private followTranscript = true;
-	private mouseEnabled = false;
 
 	get focused(): boolean {
 		return this._focused;
@@ -78,15 +79,6 @@ class BtwOverlay implements Component, Focusable {
 			this.input.setValue("");
 			options.onSubmit(question);
 		};
-		this.tui.terminal.write("\x1b[?1000h\x1b[?1006h");
-		this.mouseEnabled = true;
-	}
-
-	/** Tears down mouse reporting started for transcript scrolling. */
-	dispose(): void {
-		if (!this.mouseEnabled) return;
-		this.tui.terminal.write("\x1b[?1000l\x1b[?1006l");
-		this.mouseEnabled = false;
 	}
 
 	invalidate(): void {}
@@ -94,12 +86,6 @@ class BtwOverlay implements Component, Focusable {
 	handleInput(data: string): void {
 		if (matchesKey(data, Key.escape) || matchesKey(data, Key.ctrl("c"))) {
 			this.onDismiss();
-			return;
-		}
-
-		const mouseScroll = mouseScrollDelta(data);
-		if (mouseScroll !== null) {
-			this.scrollTranscript(mouseScroll);
 			return;
 		}
 
@@ -115,6 +101,12 @@ class BtwOverlay implements Component, Focusable {
 
 		this.input.handleInput(data);
 		this.tui.requestRender();
+	}
+
+	handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
+		if (event.type !== "wheel" || !event.wheelDelta) return undefined;
+		this.scrollTranscript(event.wheelDelta);
+		return { handled: true };
 	}
 
 	render(width: number): string[] {
@@ -211,7 +203,6 @@ export default function btwExtension(pi: ExtensionAPI): void {
 	};
 
 	pi.on("session_shutdown", () => {
-		overlay?.dispose();
 		overlay = undefined;
 		disposeSession();
 	});
@@ -257,7 +248,6 @@ export default function btwExtension(pi: ExtensionAPI): void {
 						},
 						onDismiss: () => {
 							if (activeSession.isStreaming) activeSession.abort();
-							overlay?.dispose();
 							overlay = undefined;
 							done();
 						},
@@ -416,15 +406,6 @@ function wrapTranscript(entries: TranscriptEntry[], theme: OverlayTheme, innerWi
 function overlayHeight(): number {
 	const rows = process.stdout.rows ?? 30;
 	return Math.max(16, Math.min(28, Math.floor(rows * 0.72)));
-}
-
-/** Reads a wheel delta from an SGR mouse event, or null if this is not a scroll. */
-function mouseScrollDelta(data: string): number | null {
-	const match = data.match(/^\x1b\[<(\d+);\d+;\d+[Mm]$/);
-	if (!match) return null;
-	const button = Number(match[1]);
-	if ((button & 64) !== 64) return null;
-	return (button & 1) === 0 ? -3 : 3;
 }
 
 /** Theme used to paint the overlay chrome and transcript. */
