@@ -36,9 +36,12 @@ playwright-cli install-browser <webkit|chromium>
    artifact directory. Do not assume a framework or port.
 3. If this is a Tauri project, read
    [references/tauri.md](references/tauri.md) before testing.
-4. Reuse an existing server. Otherwise start only the web dev server with the
-   project's existing background runner or detached `tmux`; clean up only what
-   this run starts.
+4. Reuse an existing server. Otherwise start only the web dev server, and
+   record its PID and log:
+   ```bash
+   nohup <dev command> > <artifact-dir>/dev.log 2>&1 & echo $! > <artifact-dir>/dev.pid
+   ```
+   Read `dev.log` for the URL and for server errors.
 
 ## Test
 
@@ -62,13 +65,26 @@ For each flow:
    playwright-cli -s=<session> console error
    playwright-cli -s=<session> requests
    ```
-5. Capture a screenshot when layout matters or as failure evidence.
+5. Capture a screenshot when layout matters or as failure evidence. Save it in
+   the ignored artifact directory. Read it in a later tool call, not in the
+   same batch as the `screenshot` command: calls in one batch run in parallel,
+   so the file may not exist yet.
 
-Use `route` for HTTP mocks. Close the browser and any server started by this
-run when finished:
+Use `route` for HTTP mocks. Close the browser when finished:
 
 ```bash
 playwright-cli -s=<session> close
+```
+
+Stop only a server that this run started. A package manager script starts
+child processes, so stop the process that listens on the port and its parent,
+then make sure that the port is free:
+
+```bash
+for pid in $(lsof -t -iTCP:<port> -sTCP:LISTEN); do
+  kill "$pid" "$(ps -o ppid= -p "$pid")"
+done
+lsof -iTCP:<port> -sTCP:LISTEN || echo "port <port> is free"
 ```
 
 Report the browser, URL, tested flows, failures, artifacts, and any limits of
