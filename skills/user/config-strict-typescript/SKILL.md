@@ -14,8 +14,9 @@ Use the package manager of the repository (`<pm>`).
    <pm> add -D oxlint@latest tsrs@latest oxfmt@latest
    ```
 
-2. Lint. If an ESLint config exists, run `<pm> dlx @oxlint/migrate`. Make sure
-   the root `.oxlintrc.json` contains:
+2. Lint. If an ESLint config exists, run
+   `<pm> dlx @oxlint/migrate --output-file .oxlintrc.jsonc`. Make sure the root
+   `.oxlintrc.jsonc` contains:
 
    ```jsonc
    {
@@ -33,6 +34,10 @@ Use the package manager of the repository (`<pm>`).
      },
      "rules": {
        "eslint/id-length": ["error", { "min": 2 }], // No single-character names.
+       "eslint/no-void": "error", // No void operator.
+       "promise/prefer-await-to-then": "error", // Use await, not then/catch/finally.
+       "typescript/no-explicit-any": "error", // No explicit any.
+       "typescript/no-non-null-assertion": "error", // No ! assertions.
        "typescript/prefer-readonly-parameter-types": [ // Prefer readonly types for function parameters.
          "error",
          { "ignoreInferredTypes": true, "treatMethodsAsReadonly": true } // Check only written types.
@@ -44,8 +49,9 @@ Use the package manager of the repository (`<pm>`).
    `plugins` replaces the default plugins. Add the framework and test plugins
    that the repository uses.
 
-3. Format. If a Prettier config exists, run `<pm> exec oxfmt --migrate=prettier`.
-   If not, create an empty `.oxfmtrc.json`.
+3. Format. If a Prettier config exists, run
+   `<pm> exec oxfmt --migrate=prettier && mv .oxfmtrc.json .oxfmtrc.jsonc`. If
+   not, create an empty `.oxfmtrc.jsonc`.
 
 4. Types. Add to `compilerOptions` in the root tsconfig:
 
