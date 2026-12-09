@@ -49,15 +49,31 @@ Use a short project-specific session name on every command:
 
 ```bash
 playwright-cli -s=<session> open <url> --browser=<chrome|webkit>
-playwright-cli -s=<session> snapshot --depth=6
+playwright-cli -s=<session> find <text>
 ```
 
-Do not pass `--headed` or open `playwright-cli show`. Prefer snapshot refs,
-roles, and test IDs over CSS selectors or coordinates.
+Do not pass `--headed` or open `playwright-cli show`. Prefer roles, test IDs,
+and `find` results over CSS selectors or coordinates. A full `snapshot` of a
+page with a table or long list is large: use `find` or role locators in
+`run-code` instead, and take a `snapshot --depth=6` only when the page is small.
+
+```bash
+playwright-cli -s=<session> run-code --filename=<artifact-dir>/<flow>.js
+```
+
+```js
+async (page) => {
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.waitForTimeout(500);
+  return page.evaluate(() => location.search);
+}
+```
+
+Use single commands only for one-off checks.
 
 For each flow:
 
-1. Find the relevant elements with `snapshot` or `find`.
+1. Find the relevant elements with `find` or role locators.
 2. Perform the smallest interaction sequence.
 3. Verify visible text, values, and state.
 4. Check failures:
@@ -66,9 +82,11 @@ For each flow:
    playwright-cli -s=<session> requests
    ```
 5. Capture a screenshot when layout matters or as failure evidence. Save it in
-   the ignored artifact directory. Read it in a later tool call, not in the
-   same batch as the `screenshot` command: calls in one batch run in parallel,
-   so the file may not exist yet.
+   the ignored artifact directory. Capture it with a call that returns only
+   after the file exists: `await page.screenshot({ path })` in a `run-code`
+   script, or `screenshot --filename=<file> && test -f <file>`. Read it in a
+   later tool call, never in the same batch: calls in one batch run in
+   parallel, so the file does not exist yet.
 
 Use `route` for HTTP mocks. Close the browser when finished:
 
