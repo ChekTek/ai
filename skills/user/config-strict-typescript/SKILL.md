@@ -19,6 +19,7 @@ Use the package manager of the repository (`<pm>`).
 
    ```jsonc
    {
+     "$schema": "./node_modules/oxlint/configuration_schema.json",
      "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise"], // Replaces defaults.
      "categories": {
        "correctness": "error", // Wrong code.
@@ -29,6 +30,9 @@ Use the package manager of the repository (`<pm>`).
      "options": {
        "typeAware": true, // Use tsrs types for typescript/* rules.
        "typeCheck": true // Show type errors in lint output.
+     },
+     "rules": {
+       "eslint/id-length": ["error", { "min": 2 }], // No single-character names.
      }
    }
    ```
