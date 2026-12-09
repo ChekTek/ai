@@ -18,6 +18,8 @@ Identify the PR from a URL in the message or `gh pr view` on the current branch.
     - Check actual code paths, data shapes, runtime behavior, configuration, and tests.
     - Do not accept purely theoretical issues or add defensive code unless they map to a supported product scenario.
     - Do not dismiss feedback only because the current test suite misses it.
+    - Reproduce a claimed bug on the original code, or measure it, before you fix it. Reading library source is not proof.
+    - If a claim depends on an outside service, make sure that you can reach it. If you cannot, ask the user before you assume how it behaves.
 
 2. **State validity briefly**
     - If valid, say why the issue can happen and what user-facing or developer-facing impact it has.
@@ -25,6 +27,8 @@ Identify the PR from a URL in the message or `gh pr view` on the current branch.
     - If invalid, explain why the scenario cannot occur or is already handled, then stop without unrelated code changes.
 
 3. **Fix confirmed problems**
+    - Make the smallest fix. Do not refactor, make cosmetic changes, or add files unless the feedback asks for them.
+    - Before the report, read the full diff and remove changes that do not fix a confirmed problem.
     - Keep the fix local until the user answers the GitHub prompt.
 
 4. **Report back**
