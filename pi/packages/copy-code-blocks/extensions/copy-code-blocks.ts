@@ -18,6 +18,10 @@ import {
 
 const COPY_URL_PREFIX = "pi-copy-code://";
 const COPY_WIDGET_KEY = "copy-code-blocks";
+const MOUSE_BUTTON_MASK = 3;
+const MOUSE_LEFT_BUTTON = 0;
+const MOUSE_MOTION = 32;
+const MOUSE_WHEEL = 64;
 const LANGUAGE_NAMES: Record<string, string> = {
 	bash: "bash",
 	c: "c",
@@ -88,6 +92,10 @@ function createCopyHook(tui: TUI, ctx: ExtensionContext, codeByToken: ReadonlyMa
 	const internals = tui as TUI & FullscreenTuiInternals;
 	let disposed = false;
 	const originalOpenUrl: FullscreenTuiInternals["openUrl"] = internals.openUrl;
+	const originalHandleViewportInput = internals.handleViewportInput;
+	const handleViewportInput = originalHandleViewportInput
+		? ignoreSameCellDrags(originalHandleViewportInput)
+		: undefined;
 	const openUrl = async (url: string) => {
 		if (!url.startsWith(COPY_URL_PREFIX)) {
 			originalOpenUrl?.call(tui, url);
@@ -102,7 +110,11 @@ function createCopyHook(tui: TUI, ctx: ExtensionContext, codeByToken: ReadonlyMa
 
 		try {
 			await copyToClipboard(code);
-			ctx.ui.notify("Copied code block", "info");
+			if (internals.flash) {
+				internals.flash("Copied!");
+			} else {
+				ctx.ui.notify("Copied code block", "info");
+			}
 		} catch (error) {
 			ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
 		}
@@ -111,6 +123,9 @@ function createCopyHook(tui: TUI, ctx: ExtensionContext, codeByToken: ReadonlyMa
 		if (disposed || tui.mode !== "fullscreen") return false;
 		if (internals.openUrl !== openUrl) {
 			internals.openUrl = openUrl;
+		}
+		if (handleViewportInput && internals.handleViewportInput !== handleViewportInput) {
+			internals.handleViewportInput = handleViewportInput;
 		}
 		return true;
 	};
@@ -123,11 +138,53 @@ function createCopyHook(tui: TUI, ctx: ExtensionContext, codeByToken: ReadonlyMa
 			return [];
 		},
 		invalidate: () => {},
+		requestRender: () => tui.requestRender(),
 		dispose: () => {
 			disposed = true;
 			if (tui.mode === "fullscreen" && internals.openUrl === openUrl) internals.openUrl = originalOpenUrl;
+			if (handleViewportInput && internals.handleViewportInput === handleViewportInput) {
+				internals.handleViewportInput = originalHandleViewportInput;
+			}
 		},
 	};
+}
+
+/**
+ * Drops left-button drag reports that stay on the pressed cell.
+ *
+ * Zed reports motion on half-cell changes, so click jitter would otherwise make
+ * Pi treat a link click as a selection drag and skip URL activation.
+ */
+function ignoreSameCellDrags(handleInput: ViewportInputHandler): ViewportInputHandler {
+	let pressedCell: string | undefined;
+	return function (this: unknown, data: string) {
+		const report = parseSgrMouseReport(data);
+		if (report) {
+			const cell = `${report.x};${report.y}`;
+			const kind = report.button & (MOUSE_WHEEL | MOUSE_MOTION | MOUSE_BUTTON_MASK);
+			if (report.release) {
+				pressedCell = undefined;
+			} else if (kind === MOUSE_LEFT_BUTTON) {
+				pressedCell = cell;
+			} else if (kind === (MOUSE_MOTION | MOUSE_LEFT_BUTTON) && pressedCell !== undefined) {
+				if (cell === pressedCell) return { consume: true };
+				pressedCell = undefined;
+			}
+		}
+		return handleInput.call(this, data);
+	};
+}
+
+/** Parses a complete SGR mouse report: ESC [ < button ; x ; y (M press | m release). */
+function parseSgrMouseReport(data: string): SgrMouseReport | undefined {
+	if (!data.startsWith("\x1b[<")) return undefined;
+	const final = data.at(-1);
+	if (final !== "M" && final !== "m") return undefined;
+	const fields = data.slice(3, -1).split(";");
+	const values = fields.map(Number);
+	if (fields.length !== 3 || fields.includes("") || !values.every(Number.isInteger)) return undefined;
+	const [button, x, y] = values;
+	return { button, x, y, release: final === "m" };
 }
 
 /** Renders a theme-colored code card with language and copy controls at both ends. */
@@ -201,6 +258,7 @@ function installCodeRenderer(
 	ctx: ExtensionContext,
 	codeTokensByRenderedCode: ReadonlyMap<string, string[]>,
 	isReady: () => boolean,
+	unregisteredRenderers: Set<MarkdownInternals>,
 ): () => void {
 	const prototype = Markdown.prototype as MarkdownPrototype;
 	const originalRenderToken = prototype.renderToken;
@@ -212,6 +270,7 @@ function installCodeRenderer(
 
 		const tokens = codeTokensByRenderedCode.get(token.text);
 		if (!tokens || tokens.length === 0) {
+			unregisteredRenderers.add(this);
 			return originalRenderToken.call(this, token, width, nextTokenType, styleContext);
 		}
 
@@ -235,6 +294,7 @@ function installCodeRenderer(
 export default function copyCodeBlocksExtension(pi: ExtensionAPI): void {
 	const codeByToken = new Map<string, string>();
 	const codeTokensByRenderedCode = new Map<string, string[]>();
+	const unregisteredRenderers = new Set<MarkdownInternals>();
 	let copyHook: CopyHook | undefined;
 	let disposeCodeRenderer = () => {};
 
@@ -265,6 +325,7 @@ export default function copyCodeBlocksExtension(pi: ExtensionAPI): void {
 		disposeCodeRenderer();
 		codeByToken.clear();
 		codeTokensByRenderedCode.clear();
+		unregisteredRenderers.clear();
 		if (ctx.mode !== "tui") return;
 
 		ctx.ui.setWidget(
@@ -275,7 +336,19 @@ export default function copyCodeBlocksExtension(pi: ExtensionAPI): void {
 			},
 			{ placement: "aboveEditor" },
 		);
-		disposeCodeRenderer = installCodeRenderer(ctx, codeTokensByRenderedCode, () => copyHook?.ensure() ?? false);
+		disposeCodeRenderer = installCodeRenderer(
+			ctx,
+			codeTokensByRenderedCode,
+			() => copyHook?.ensure() ?? false,
+			unregisteredRenderers,
+		);
+	});
+
+	pi.on("message_end", () => {
+		if (unregisteredRenderers.size === 0) return;
+		for (const markdown of unregisteredRenderers) markdown.invalidate();
+		unregisteredRenderers.clear();
+		copyHook?.requestRender();
 	});
 
 	pi.on("session_shutdown", (_event, ctx) => {
@@ -285,20 +358,34 @@ export default function copyCodeBlocksExtension(pi: ExtensionAPI): void {
 		copyHook = undefined;
 		codeByToken.clear();
 		codeTokensByRenderedCode.clear();
+		unregisteredRenderers.clear();
 	});
 }
 
 interface CopyHook extends Component {
 	ensure(): boolean;
+	requestRender(): void;
 	dispose(): void;
 }
 
 interface FullscreenTuiInternals {
 	openUrl?: (url: string) => void;
+	flash?: (message: string, durationMs?: number) => void;
+	handleViewportInput?: ViewportInputHandler;
+}
+
+type ViewportInputHandler = (data: string) => { consume?: boolean; data?: string } | undefined;
+
+interface SgrMouseReport {
+	button: number;
+	x: number;
+	y: number;
+	release: boolean;
 }
 
 interface MarkdownInternals {
 	theme: MarkdownTheme;
+	invalidate(): void;
 }
 
 interface MarkdownStyleContext {

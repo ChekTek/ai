@@ -33,5 +33,7 @@ Pi's public extension API can transform rendered Markdown, but it does not
 currently expose a code-block renderer or a handler for activated transcript
 links. The extension uses small runtime hooks into Pi's Markdown renderer and
 the fullscreen TUI's URL handler, while relying on Pi's public clipboard helper
-for the actual copy. If Pi changes either internal interface, the cards may
-require an update.
+for the actual copy. It also hooks the fullscreen viewport input to ignore
+same-cell drag reports, which terminals such as Zed send when the pointer
+jitters during a click. If Pi changes any of these internal interfaces, the
+cards may require an update.
