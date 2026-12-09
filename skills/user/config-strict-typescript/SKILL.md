@@ -33,7 +33,7 @@ Use the package manager of the repository (`<pm>`).
      },
      "rules": {
        "eslint/id-length": ["error", { "min": 2 }], // No single-character names.
-       "typescript/prefer-readonly-parameter-types": [
+       "typescript/prefer-readonly-parameter-types": [ // Prefer readonly types for function parameters.
          "error",
          { "ignoreInferredTypes": true, "treatMethodsAsReadonly": true } // Check only written types.
        ]
