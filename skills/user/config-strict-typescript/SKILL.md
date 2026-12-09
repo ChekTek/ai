@@ -33,6 +33,10 @@ Use the package manager of the repository (`<pm>`).
      },
      "rules": {
        "eslint/id-length": ["error", { "min": 2 }], // No single-character names.
+       "typescript/prefer-readonly-parameter-types": [
+         "error",
+         { "ignoreInferredTypes": true, "treatMethodsAsReadonly": true } // Check only written types.
+       ]
      }
    }
    ```
