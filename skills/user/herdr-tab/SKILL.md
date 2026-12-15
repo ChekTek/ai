@@ -38,3 +38,9 @@ the user asks to switch to the tab.
 
 Do not use `herdr-app do tab.new`: it takes focus, so the user's typing lands in
 the new tab.
+
+When the command starts an agent:
+
+- Poll `hc get <address>` until `status.state` is not `working`.
+- Send each shell command to a new terminal. After an agent runs in a terminal, `hc send` adds tags to the text.
+- To stop Pi: `hc keys <address> ctrl+c ctrl+c`.
