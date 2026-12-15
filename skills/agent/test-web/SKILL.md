@@ -52,6 +52,8 @@ playwright-cli -s=<session> open <url> --browser=<chrome|webkit>
 playwright-cli -s=<session> find <text>
 ```
 
+Serve a local HTML file over `http://127.0.0.1`.
+
 Do not pass `--headed` or open `playwright-cli show`. Prefer roles, test IDs,
 and `find` results over CSS selectors or coordinates. A full `snapshot` of a
 page with a table or long list is large: use `find` or role locators in
@@ -62,6 +64,7 @@ playwright-cli -s=<session> run-code --filename=<artifact-dir>/<flow>.js
 ```
 
 ```js
+// One function expression. Do not put a semicolon after the last brace.
 async (page) => {
   await page.getByRole("button", { name: "Save" }).click();
   await page.waitForTimeout(500);
@@ -87,6 +90,13 @@ For each flow:
    script, or `screenshot --filename=<file> && test -f <file>`. Read it in a
    later tool call, never in the same batch: calls in one batch run in
    parallel, so the file does not exist yet.
+
+### Screenshots you read
+
+- Capture JPEG, not PNG: `page.screenshot({ path, type: "jpeg", quality: 80 })`.
+- Read a maximum of 3.5 MB of images in one conversation.
+- Pi shrinks images larger than 2000 px. Capture a taller page in parts:
+  `clip: { x: 0, y, width, height: 2000 }` with `fullPage: true`.
 
 Use `route` for HTTP mocks. Close the browser when finished:
 
