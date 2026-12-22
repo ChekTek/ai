@@ -17,6 +17,7 @@ description: "Use when setting project-wide coding standards, collaboration rule
 ## Git - Commits, Pull Requests (Merge Requests), Issues, Comments
 
 - Use the `tldr` skill
+- Say only what changed, not what you did not do or how you verified it.
 - Never add AI attribution
 - Do not include JIRA references/links
 - Changesets: write as release notes
