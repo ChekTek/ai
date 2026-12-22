@@ -21,5 +21,7 @@ When done, delete the files you added. If the server was off before, stop it:
 open -g "streamdeck://plugins/message/com.chektek.parallels-connect/file-share/stop"
 ```
 
+- To run PowerShell in the VM, share a `.ps1` file and run it. Do not send inline PowerShell through the Mac shell.
+- Scripts print one line per check: the result and the value. Do not print full object or JSON dumps.
 - Do not share secrets.
 - If it does not work, stop and tell the user. Do not move files a different way.
