@@ -11,8 +11,7 @@ description: "Use when setting project-wide coding standards, collaboration rule
 - Before adding/upgrading dependencies, check sources, install scripts, and vulnerabilities (including transitives).
 - Don't write unit tests unless asked.
 - Do not write inline comments unless asked.
-- Code is the source of truth. If doc comments are required, use the `tldr` skill.
-- Docs: briefly explain what, never history.
+- Code is the source of truth. If doc comments are required, use the `tldr` skill, never add history, don't edit existing docs unless the code change makes them wrong.
 
 ## Git - Commits, Pull Requests (Merge Requests), Issues, Comments
 
