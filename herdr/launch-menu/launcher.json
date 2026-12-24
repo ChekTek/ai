@@ -1,0 +1,10 @@
+{
+  "launchers": [
+    { "name": "Git", "command": ["lazygit"], "icon": "icons/lazygit.svg" },
+    { "name": "Files", "command": ["yazi"], "icon": "mods/workspace-chrome/folder.svg" },
+    { "name": "Editor", "command": ["fresh"], "icon": "mods/workspace-chrome/square-pen.svg" }
+  ],
+  "agents": ["claude", "pi"],
+  "show": { "newSpace": true, "worktrees": false },
+  "configEditor": ["fresh"]
+}

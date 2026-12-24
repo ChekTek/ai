@@ -1,9 +1,9 @@
 # Repository Guide
 
 This repository is the source of truth for shared assistant configuration.
-Edit `rules/`, `skills/`, `claude/`, `pi/`, `yazi/`, and `scripts/`, not
-published files under `~/.claude`, `~/.copilot`, `~/.pi`, `~/.codex`, or Yazi's
-config directory.
+Edit `rules/`, `skills/`, `claude/`, `pi/`, `yazi/`, `herdr/`, and `scripts/`,
+not published files under `~/.claude`, `~/.copilot`, `~/.pi`, `~/.codex`,
+`~/.config/herdr-app`, or Yazi's config directory.
 
 ## Requirements
 
@@ -17,6 +17,9 @@ config directory.
   repository ownership marker is present.
 - Yazi's config directory also holds user plugins and flavors. Link `yazi/`
   files individually; clean mode removes only this repository's links there.
+- Herdr is optional: publishing must succeed without it. Both platform scripts
+  call `herdr/sync.mjs`, which owns all Herdr publishing. Never edit Herdr's
+  shipped mods or layouts. Clean mode leaves Herdr alone.
 - Validate sources before publishing anything.
 - Preserve existing frontmatter conventions. `metadata.targets`, when present,
   must contain unique values from `claude`, `copilot`, `pi`, and `codex`.

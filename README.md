@@ -1,8 +1,8 @@
 # AI Configuration
 
 Shared rules and skills for **Claude Code**, **GitHub Copilot**, **Pi**, and
-**OpenAI Codex**, plus Claude Code settings, Pi packages and preferences, and
-Yazi configuration.
+**OpenAI Codex**, plus Claude Code settings, Pi packages and preferences, Yazi
+configuration, and a Herdr launch menu.
 
 ## Publish
 
@@ -35,6 +35,8 @@ destinations first; this can delete files not owned by this repository.
 - `claude/` — Claude Code settings merged into `~/.claude/settings.json`
 - `pi/` — Pi packages, themes, and keybindings
 - `yazi/` — Yazi file manager configuration, linked into its config directory
+- `herdr/` — custom "+" menu for the Herdr desktop app, skipped when Herdr is
+  not installed
 - `claude/settings.json` — Claude Code settings, merged into
   `~/.claude/settings.json` (other keys are kept; removed keys are not unset)
 - `scripts/` — validation and publishing
